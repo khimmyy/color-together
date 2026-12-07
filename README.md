@@ -1,13 +1,13 @@
 # Color Together
 
-A two-player adult coloring book that runs in the browser. The host picks one of 21 pages and gets a private room key; their partner joins with the key and both color the same page live, or each colors their own copy side by side while watching the other.
+A two-player adult coloring book that runs in the browser. The host picks one of 27 pages and gets a private room key; their partner joins with the key and both color the same page live, or each colors their own copy side by side while watching the other.
 
 Made for tablets and stylus: Apple Pencil and other pens draw with pressure, while your finger moves and zooms the page.
 
 ## Features
 
-- **21 pages**, every one drawn from code, so there are no image files.
-  - **6 illustrated scenes**: Mushroom cottage, Reading nook, Fox in the woods, Little dragon, Corner bakery, Plant shelf.
+- **27 pages**, every one drawn from code, so there are no image files.
+  - **12 illustrated scenes**: Mushroom cottage, Reading nook, Fox in the woods, Little dragon, Corner bakery, Plant shelf, Owl at night, Koi pond, Hot air balloons, Tea party, Treehouse, Coral reef.
   - **15 patterns**, roughly 150 to 950 shapes each: Lotus mandala, Sunburst mandala, Snow crystal, Rose window, Stained glass, Butterfly mosaic, Kaleidoscope, Patchwork quilt, Dragon scales, Star tiles, Sunflower, Ocean waves, Tumbling blocks, Dreamcatcher, Truchet loops.
 - **Clean outlines**: shapes are layered like a real drawing, and only the edges you can see are drawn, so lines never cross through other shapes.
 - **Coloring tools**
@@ -79,7 +79,8 @@ The empty `.nojekyll` file tells GitHub Pages to serve the files as they are.
 index.html               page markup
 css/style.css            styles
 js/pages.js              the 15 pattern pages (seeded, so both players get identical shapes)
-js/scenes.js             the 6 illustrated scenes
+js/scenes.js             the first 6 illustrated scenes
+js/scenes2.js            6 more illustrated scenes
 js/ink.js                drawing tools, stroke rendering, SVG building
 js/app.js                lobby, page chooser, studio, input, sync and saving logic
 js/platform-web.js       live play (PeerJS), gallery (IndexedDB), downloads
@@ -89,7 +90,7 @@ tools/build-artifact.mjs optional: bundles everything into one HTML file for tha
 
 ### Adding a page
 
-Write a generator in `js/pages.js` (patterns) or `js/scenes.js` (illustrations) that returns `{ regs, deco }`. Each item in `regs` is a fillable shape, either `{ d: svgPath, g: group }` or `{ c: [cx, cy, r], g: group }`, drawn in order on a 600 × 600 page, back to front: a later shape covers earlier ones, and covered edges are hidden. `deco` holds extra lines drawn on top that can't be filled, such as whiskers. Shapes with the same `g` are filled together by symmetry fill. Add the generator at the **end** of `PICS` or `SCENES`.
+Write a generator in `js/pages.js` (patterns) or `js/scenes2.js` (illustrations) that returns `{ regs, deco }`. Each item in `regs` is a fillable shape, either `{ d: svgPath, g: group }` or `{ c: [cx, cy, r], g: group }`, drawn in order on a 600 × 600 page, back to front: a later shape covers earlier ones, and covered edges are hidden. `deco` holds extra lines drawn on top that can't be filled, such as whiskers. Shapes with the same `g` are filled together by symmetry fill. Add the generator at the **end** of `PICS` or `SCENES`.
 
 Don't change or reorder an existing page: a shape's position is its id, so saved artwork would stop lining up.
 

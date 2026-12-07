@@ -268,5 +268,5 @@ for (const k of PIC_IDS) { const p = PICS[k], m = p.make(); p.regs = m.regs; p.d
 
 window.CT = window.CT || {};
 // VERSION: raise it whenever pages change, so players with different copies are told to reload.
-Object.assign(window.CT, { PICS, PIC_IDS, fmtNum: f, fmtPt: pt, VERSION: 3 });
+Object.assign(window.CT, { PICS, PIC_IDS, fmtNum: f, fmtPt: pt, VERSION: 4 });
 })();
