@@ -35,7 +35,7 @@ Plain HTML, CSS and JavaScript. There's no framework, no build step and no serve
 | Part | How |
 |---|---|
 | Hosting | Any static host: GitHub Pages, Netlify, Vercel, Cloudflare Pages (all free) |
-| Live play | [PeerJS](https://peerjs.com) over WebRTC. The two browsers connect directly; PeerJS's free public broker only introduces them. |
+| Live play | [PeerJS](https://peerjs.com) over WebRTC for a direct link, with [MQTT.js](https://github.com/mqttjs/MQTT.js) through free public brokers as a relay when the direct link can't open |
 | Saving | IndexedDB in the browser, plus PNG and JSON downloads |
 | Fonts | Google Fonts (Outfit) |
 
@@ -60,12 +60,14 @@ The empty `.nojekyll` file tells GitHub Pages to serve the files as they are.
 
 ## How live play works
 
-- The host's browser registers the room key with the PeerJS broker. The partner's browser looks up the key and opens a direct WebRTC connection.
+- The host's browser listens two ways: it registers the room key with the PeerJS broker for a direct WebRTC link, and it subscribes to a relay topic on free public MQTT brokers (EMQX, HiveMQ and Mosquitto test brokers).
+- The partner's browser tries the direct link first. Devices on different networks (for example one on mobile data) often can't link directly, so after a few seconds it switches to the relay, which works on any network.
 - The host keeps the master copy of the page. It sends the full page to anyone who joins, then relays every fill and stroke between players.
 - The first person to join can color. Anyone after that can watch.
 - If the host closes the page, the room ends. Both players keep their copy in their own gallery, and the host can reopen it from there with the same key.
-- WebRTC works on most home and mobile networks. Some strict office or school networks block it; then only solo coloring works.
-- The key is how you find each other. Anyone who has the key can join while the room is open.
+- The key is how you find each other. Anyone who has the key can join while the room is open. Relay messages go through public brokers, so don't put anything private in your artwork's live session.
+- Both players need the same version of the app. If one has an older copy cached, the partner is asked to reload. When you change pages, raise `VERSION` in `js/pages.js` and the `?v=` numbers in `index.html`.
+- The host's page needs to stay open and on screen. On a phone or tablet, switching to another app can pause the page.
 
 ## Project layout
 

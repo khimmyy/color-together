@@ -115,7 +115,13 @@ $('mk').onclick = () => { if (S.choice) enter('host', newKey(), { pic: S.choice 
 // ---------- studio rendering ----------
 const svgEl = () => $('inner').querySelector('svg');
 function renderPage() {
-  if (!S.pic) { $('inner').innerHTML = '<div class="wait">Waiting for the host\'s page… Make sure your partner has the room open with this key.</div>'; $('tname').textContent = ''; return; }
+  if (!S.pic) {
+    const err = S.joinErr, note = err || S.joinNote || 'Waiting for the host\'s page…';
+    $('inner').innerHTML = `<div class="wait"><div><p${err ? ' class="err"' : ''}></p>${err ? '<p class="row"><button class="main" type="button" id="retry">Try again</button> <button type="button" id="toLobby">Back</button></p>' : '<p>This can take up to 30 seconds.</p>'}</div></div>`;
+    $('inner').querySelector('p').textContent = note;
+    if (err) { $('retry').onclick = () => enter('join', S.key); $('toLobby').onclick = () => leave(false); }
+    $('tname').textContent = ''; return;
+  }
   $('tname').textContent = PICS[S.pic].name + ' · ' + PICS[S.pic].regs.length + ' shapes';
   $('inner').innerHTML = pageSvg(S.pic, S.fills, [...S.strokes.values()], 'live', 'm') + '<div id="curs"></div>';
   $('ink').querySelectorAll('path').forEach((el, i) => { el.dataset.s = [...S.strokes.keys()][i]; });
@@ -358,7 +364,7 @@ async function enter(mode, key, opt = {}) {
   if (key.length < 3) { $('lerr').textContent = 'Keys are at least 3 letters or numbers, like quiet-heron-427.'; return; }
   $('lerr').textContent = ''; store.set('ct-name', $('nm').value.trim()); store.set('ct-key', key);
   await leave(true);
-  S.key = key; S.undo = []; S.role = mode === 'host' ? 'host' : 'player'; S.peers = [];
+  S.key = key; S.undo = []; S.role = mode === 'host' ? 'host' : 'player'; S.peers = []; S.joinErr = ''; S.joinNote = '';
   S.pic = mode === 'host' ? opt.pic : null; S.fills = {}; S.strokes = new Map(); S.waiting = [];
   if (S.seed) { S.fills = { ...S.seed.f }; S.seed.s.forEach(s => S.strokes.set(s.id, { ...s })); S.seed = null; }
   $('keyChip').textContent = key; $('saved').textContent = ''; show('game');
@@ -368,15 +374,16 @@ async function enter(mode, key, opt = {}) {
   if (!net || !net.available) { say('Live play is not available here, so you are coloring on your own. Your work is still saved.'); return; }
   try {
     const handlers = { message: onRemote, peers: list => { S.peers = list; const me = list.find(p => p.me); if (me) S.role = me.role; renderPlayers(); renderCursors(); }, end: msg => { S.session = null; S.peers = []; renderPlayers(); say(msg); } };
-    S.session = mode === 'host' ? await net.host(key, { name: myName(), pic: S.pic }, exportState, handlers) : await net.join(key, { name: myName() }, handlers);
-    say(mode === 'host' ? 'Your room is ready. Copy the key and send it to your partner.' : 'Joined. Color together!');
+    S.session = mode === 'host' ? await net.host(key, { name: myName(), pic: S.pic }, exportState, handlers) : await net.join(key, { name: myName() }, handlers, note => { S.joinNote = note; if (!S.pic) renderPage(); });
+    const relayNote = S.session.via === 'relay' ? ' through the relay' : '';
+    say(mode === 'host' ? 'Your room is ready. Copy the key and send it to your partner.' : 'Joined' + relayNote + '. Color together!');
     renderPlayers();
     if (mode === 'host') autosaveSoon();
   } catch (e) {
     S.session = null;
     if (e && e.code === 'taken' && mode === 'host' && !opt.resume) { const keep = { f: { ...S.fills }, s: [...S.strokes.values()] }; S.seed = keep; return enter('host', newKey(), opt); }
     say(e && e.message ? e.message : 'Could not connect. You can keep coloring on your own; your work is saved.');
-    if (mode === 'join') { S.pic = null; renderPage(); }
+    if (mode === 'join') { S.pic = null; S.joinErr = e && e.message ? e.message : 'Could not connect.'; renderPage(); }
   }
 }
 async function leave(quiet) {

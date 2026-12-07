@@ -59,6 +59,7 @@ label{font-weight:500;font-size:15px;display:block;margin-bottom:4px}
 .inner{position:relative;margin:0 auto;width:calc(var(--z,1) * min(100%,80vh))}
 .inner svg{display:block;width:100%;height:auto}
 .wait{display:grid;place-items:center;aspect-ratio:1;color:#5d6576;padding:20px;text-align:center}
+.wait p{margin:.4em 0}.wait .err{color:#b3261e;font-weight:600}.wait .row{display:flex;gap:8px;justify-content:center}
 .r{cursor:pointer}
 .ln{fill:none;stroke:#1c2230;stroke-width:1.1;vector-effect:non-scaling-stroke;stroke-linejoin:round}
 .page.draw .r{cursor:crosshair}
