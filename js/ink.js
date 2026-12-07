@@ -96,7 +96,7 @@ function pageSvg(pid, fills, strokes, mode, prefix) {
   const deco = pic.deco.map(d => `<path d="${d}" ${mode === 'live' ? 'class="ln"' : 'fill="none" ' + line.replace('1.1', '1.6')}/>`).join('');
   const lines = mode === 'thumb' ? '' : pic.regs.map(r => `${regShape(r)} ${mode === 'live' ? 'class="ln"' : 'fill="none" ' + line}/>`).join('');
   const size = mode === 'file' ? ' xmlns="http://www.w3.org/2000/svg" width="2000" height="2000"' : '';
-  return `<svg viewBox="0 0 600 600"${size} role="img" aria-label="${pic.name}"><defs${mode === 'live' ? ' id="mdefs"' : ''}>${defs}</defs>${mode === 'file' ? '<rect width="600" height="600" fill="#fff"/>' : ''}<g>${regs}</g><g${mode === 'live' ? ' id="ink"' : ''}>${ink}</g><g pointer-events="none"><g mask="url(#${prefix}occ)">${lines}</g>${deco}</g></svg>`;
+  return `<svg viewBox="0 0 600 600"${size} role="img" aria-label="${pic.name}"><defs${mode === 'live' ? ` id="${prefix}defs"` : ''}>${defs}</defs>${mode === 'file' ? '<rect width="600" height="600" fill="#fff"/>' : ''}<g>${regs}</g><g${mode === 'live' ? ` id="${prefix === 'm' ? 'ink' : prefix + 'ink'}"` : ''}>${ink}</g><g pointer-events="none"><g mask="url(#${prefix}occ)">${lines}</g>${deco}</g></svg>`;
 }
 function hitStroke(s, x, y, rad) {
   if (!s.bb) { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i < s.p.length; i += 3) { a = Math.min(a, s.p[i]); b = Math.min(b, s.p[i + 1]); c = Math.max(c, s.p[i]); d = Math.max(d, s.p[i + 1]); } s.bb = [a, b, c, d]; }

@@ -20,8 +20,13 @@ const newId = () => Date.now().toString(36) + '-' + ME + '-' + (idCount++).toStr
 const S = {
   key: '', pic: null, fills: {}, strokes: new Map(), undo: [], role: 'host', peers: [], session: null,
   tool: 'fill', color: '#d7263d', size: 3, recent: [], sym: false, inside: true, finger: true, penSeen: false, z: 1,
-  choice: null, seed: null
+  choice: null, seed: null,
+  // Side-by-side ("duo") mode: each player colors their own copy. Boards are 'h' (host) and 'p' (player 2).
+  // S.fills/S.strokes is always the board shown big on the left; S.other is the one on the right.
+  mode: 'together', choiceMode: 'together', mainKey: 'h', other: { fills: {}, strokes: new Map() }
 };
+const boardOf = role => role === 'player' ? 'p' : 'h';   // watchers follow the host's board
+const NS = 'http://www.w3.org/2000/svg';
 let P = { net: null, store: null, files: null, kind: 'none' }, gallery = [];
 const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } } };
 $('nm').value = store.get('ct-name') || '';
@@ -53,21 +58,22 @@ const fmt = t => t ? new Date(t).toLocaleString(undefined, { month: 'short', day
 function cleanItem(x) {
   if (!x || !PIC_IDS.includes(x.pic)) return null;
   return { id: String(x.id || ''), pic: x.pic, f: cleanFills(x.pic, x.f), s: (Array.isArray(x.s) ? x.s : []).map(s => validStroke(s, x.pic)).filter(Boolean),
-    at: +x.at || 0, key: typeof x.key === 'string' ? cleanKey(x.key) : '', auto: !!x.auto };
+    at: +x.at || 0, key: typeof x.key === 'string' ? cleanKey(x.key) : '', auto: !!x.auto, mode: x.mode === 'duo' ? 'duo' : 'together',
+    o: x.mode === 'duo' && x.o && typeof x.o === 'object' ? { f: cleanFills(x.pic, x.o.f), s: (Array.isArray(x.o.s) ? x.o.s : []).map(s => validStroke(s, x.pic)).filter(Boolean) } : null };
 }
 function renderGallery() {
   $('galNote').textContent = gallery.length ? P.store.note : 'Nothing saved yet. Rooms you color in are autosaved here on this device, and "Save to gallery" keeps a copy.';
   if (!P.store.available) $('galNote').textContent = P.store.note;
   $('gallery').innerHTML = gallery.map((g, n) => {
     const tot = PICS[g.pic].regs.length, done = Object.values(g.f).filter(c => c !== WHITE).length;
-    return `<div class="art-card">${pageSvg(g.pic, g.f, g.s, 'thumb', 'g' + n + '-')}<div><b>${PICS[g.pic].name}</b>${g.auto ? ' <span class="tag">Autosaved room</span>' : ''}<br><small>${fmt(g.at)} · ${Math.round(done / tot * 100)}% filled${g.s.length ? ' · ' + g.s.length + ' strokes' : ''}</small></div>
+    return `<div class="art-card">${pageSvg(g.pic, g.f, g.s, 'thumb', 'g' + n + '-')}<div><b>${PICS[g.pic].name}</b>${g.auto ? ' <span class="tag">Autosaved room</span>' : ''}${g.mode === 'duo' ? ' <span class="tag">Side by side</span>' : ''}<br><small>${fmt(g.at)} · ${Math.round(done / tot * 100)}% filled${g.s.length ? ' · ' + g.s.length + ' strokes' : ''}</small></div>
     <div class="row"><button type="button" data-a="open" data-n="${n}">Continue</button><button type="button" data-a="png" data-n="${n}">PNG</button><button type="button" data-a="json" data-n="${n}">File</button><button type="button" data-a="del" data-n="${n}">Delete</button></div></div>`;
   }).join('');
 }
 $('gallery').addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return; const g = gallery[+b.dataset.n]; if (!g) return;
   const a = b.dataset.a;
-  if (a === 'open') { S.seed = { f: g.f, s: g.s }; enter('host', g.auto && g.key ? g.key : newKey(), { pic: g.pic, resume: g.auto }); }
+  if (a === 'open') { S.seed = { f: g.f, s: g.s, o: g.o }; enter('host', g.auto && g.key ? g.key : newKey(), { pic: g.pic, resume: g.auto, mode: g.mode }); }
   if (a === 'png') exportPng(g.pic, g.f, g.s);
   if (a === 'json') exportJson(g.pic, g.f, g.s);
   if (a === 'del') ask('Delete this ' + PICS[g.pic].name + ' from your gallery? This cannot be undone.', 'Delete it', () => P.store.remove(g.id).catch(() => { }));
@@ -106,11 +112,15 @@ function renderTemplates() {
   if (!$('tpls').children.length) $('tpls').innerHTML = PIC_IDS.map(p => `<button type="button" class="tpl" data-p="${p}" aria-pressed="false">${pageSvg(p, null, [], 'thumb', 't')}<b>${PICS[p].name}</b><small>${PICS[p].regs.length} shapes</small></button>`).join('');
   $('tpls').querySelectorAll('.tpl').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === S.choice));
   $('mk').disabled = !S.choice; $('chosen').textContent = S.choice ? 'Chosen: ' + PICS[S.choice].name : 'No page chosen yet.';
+  $('modes').hidden = P.kind !== 'web';   // side by side needs the web version's live play
+  if ($('modes').hidden) S.choiceMode = 'together';
+  $('modes').querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === S.choiceMode));
 }
+$('modes').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) { S.choiceMode = b.dataset.mode; renderTemplates(); } });
 $('host').onclick = () => { S.choice = null; S.seed = null; show('choose'); renderTemplates(); };
 $('back').onclick = () => show('lobby');
 $('tpls').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) { S.choice = b.dataset.p; renderTemplates(); } });
-$('mk').onclick = () => { if (S.choice) enter('host', newKey(), { pic: S.choice }); };
+$('mk').onclick = () => { if (S.choice) enter('host', newKey(), { pic: S.choice, mode: S.choiceMode }); };
 
 // ---------- studio rendering ----------
 const svgEl = () => $('inner').querySelector('svg');
@@ -120,17 +130,38 @@ function renderPage() {
     $('inner').innerHTML = `<div class="wait"><div><p${err ? ' class="err"' : ''}></p>${err ? '<p class="row"><button class="main" type="button" id="retry">Try again</button> <button type="button" id="toLobby">Back</button></p>' : '<p>This can take up to 30 seconds.</p>'}</div></div>`;
     $('inner').querySelector('p').textContent = note;
     if (err) { $('retry').onclick = () => enter('join', S.key); $('toLobby').onclick = () => leave(false); }
-    $('tname').textContent = ''; return;
+    $('tname').textContent = ''; renderOther(); return;
   }
-  $('tname').textContent = PICS[S.pic].name + ' · ' + PICS[S.pic].regs.length + ' shapes';
+  $('tname').textContent = PICS[S.pic].name + ' · ' + PICS[S.pic].regs.length + ' shapes' + (S.mode === 'duo' ? ' · Side by side' : '');
   $('inner').innerHTML = pageSvg(S.pic, S.fills, [...S.strokes.values()], 'live', 'm') + '<div id="curs"></div>';
   $('ink').querySelectorAll('path').forEach((el, i) => { el.dataset.s = [...S.strokes.keys()][i]; });
+  renderOther();
   updateProg(); renderCursors(); fitLines();
+}
+// The partner's copy in side-by-side mode: a live view you can't draw on.
+function renderOther() {
+  const duo = S.mode === 'duo' && !!S.pic;
+  $('boards').classList.toggle('duo', duo); $('oboard').hidden = !duo; $('mlabel').hidden = !duo;
+  if (!duo) { $('oinner').innerHTML = ''; return; }
+  $('oinner').innerHTML = pageSvg(S.pic, S.other.fills, [...S.other.strokes.values()], 'live', 'o') + '<div id="ocurs"></div>';
+  $('oink').querySelectorAll('path').forEach((el, i) => { el.dataset.s = [...S.other.strokes.keys()][i]; });
+  renderLabels(); fitLines();
+}
+function renderLabels() {
+  if (S.mode !== 'duo') return;
+  const host = S.peers.find(p => p.role === 'host'), pl = S.peers.find(p => p.role === 'player');
+  const label = (el, who, col, note) => { el.innerHTML = ''; const i = document.createElement('i'), s = document.createElement('span'), m = document.createElement('small'); i.style.background = col; s.textContent = who; m.textContent = note; el.append(i, s, m); };
+  const hostName = S.role === 'host' ? 'You' : (host ? host.name : 'Host'), plName = S.role === 'player' ? 'You' : (pl ? pl.name : 'Player 2');
+  const names = { h: [hostName, PCOL[0]], p: [plName, PCOL[1]] }, ok = S.mainKey === 'h' ? 'p' : 'h';
+  label($('mlabel'), names[S.mainKey][0], names[S.mainKey][1], S.role === 'watcher' ? ' · watching' : " · your copy");
+  label($('olabel'), names[ok][0], names[ok][1], (ok === 'p' && !pl) ? ' · waiting to join' : ' · live');
 }
 // Keep the hidden-line mask about as thin as the drawn lines (1.1 screen px) at any zoom.
 function fitLines() {
-  const g = document.getElementById('moccg'), svg = svgEl(), w = svg && svg.getBoundingClientRect().width;
-  if (g && w) g.setAttribute('stroke-width', (1.7 * 600 / w).toFixed(3));
+  for (const [gid, box] of [['moccg', 'inner'], ['ooccg', 'oinner']]) {
+    const g = document.getElementById(gid), svg = $(box).querySelector('svg'), w = svg && svg.getBoundingClientRect().width;
+    if (g && w) g.setAttribute('stroke-width', (1.7 * 600 / w).toFixed(3));
+  }
 }
 window.addEventListener('resize', () => fitLines());
 function paintLocal(i, c) { S.fills[i] = c; const el = $('inner').querySelector(`[data-i="${i}"]`); if (el) el.setAttribute('fill', c); }
@@ -147,6 +178,15 @@ function drawStrokeEl(s, el) {
 }
 function addStrokeLocal(s) { if (S.strokes.has(s.id)) return; S.strokes.set(s.id, s); drawStrokeEl(s); }
 function removeStrokeLocal(id) { if (!S.strokes.delete(id)) return; const el = $('ink') && $('ink').querySelector(`[data-s="${id}"]`); if (el) el.remove(); }
+// partner's board
+function otherPaint(i, c) { S.other.fills[i] = c; const el = $('oinner').querySelector(`[data-i="${i}"]`); if (el) el.setAttribute('fill', c); }
+function otherAdd(s) {
+  if (S.other.strokes.has(s.id)) return; S.other.strokes.set(s.id, s);
+  const ink = $('oink'); if (!ink) return;
+  if (s.r >= 0 && !document.getElementById('o' + s.r)) $('odefs').insertAdjacentHTML('beforeend', clipSvg(S.pic, s.r, 'o'));
+  const el = document.createElementNS(NS, 'path'), a = strokeAttrs(s, 'o'); for (const k in a) el.setAttribute(k, a[k]); el.dataset.s = s.id; ink.appendChild(el);
+}
+function otherRemove(id) { if (!S.other.strokes.delete(id)) return; const el = $('oink') && $('oink').querySelector(`[data-s="${id}"]`); if (el) el.remove(); }
 function updateProg() {
   if (!S.pic) return;
   const n = PICS[S.pic].regs.length, d = Object.keys(S.fills).filter(k => S.fills[k] !== WHITE).length;
@@ -188,29 +228,54 @@ function renderPlayers() {
   }
   if (watchers) { const d = document.createElement('div'); d.className = 'pl empty'; d.textContent = watchers + ' watching'; box.append(d); }
   $('page').classList.toggle('watch', S.role === 'watcher');
+  renderLabels();
+}
+function followRole() {
+  if (S.mode !== 'duo' || boardOf(S.role) === S.mainKey) return;
+  const mine = { fills: S.fills, strokes: S.strokes };
+  S.fills = S.other.fills; S.strokes = S.other.strokes; S.other = mine; S.mainKey = boardOf(S.role); S.undo = [];
+  renderPage();
 }
 let curRaf = 0;
 function renderCursors() {
   if (curRaf) return;
   curRaf = requestAnimationFrame(() => {
     curRaf = 0; const c = $('curs'); if (!c) return; c.innerHTML = '';
+    const oc = $('ocurs'); if (oc) oc.innerHTML = '';
     const main = S.peers.filter(p => p.role !== 'watcher');
     S.peers.forEach(p => {
       if (p.me || typeof p.x !== 'number' || typeof p.y !== 'number') return;
+      let box = c;
+      if (S.mode === 'duo') { if (p.role === 'watcher') return; box = boardOf(p.role) === S.mainKey ? c : oc; if (!box) return; }
       const i = main.indexOf(p), col = PCOL[i < 0 ? 2 : i], d = document.createElement('div'); d.className = 'cur';
       d.style.left = (Math.max(0, Math.min(1, p.x)) * 100) + '%'; d.style.top = (Math.max(0, Math.min(1, p.y)) * 100) + '%';
-      const b = document.createElement('b'), s = document.createElement('span'); b.style.background = col; s.style.background = col; s.textContent = p.name; d.append(b, s); c.append(d);
+      const b = document.createElement('b'), s = document.createElement('span'); b.style.background = col; s.style.background = col; s.textContent = p.name; d.append(b, s); box.append(d);
     });
   });
 }
 
 // ---------- shared operations (local and remote) ----------
-function exportState() { return { pic: S.pic, f: { ...S.fills }, s: [...S.strokes.values()].map(({ bb, ...s }) => s) }; }
+const boardOut = (fills, strokes) => ({ f: { ...fills }, s: [...strokes.values()].map(({ bb, ...s }) => s) });
+// What the host sends to people who join.
+function exportState() {
+  if (S.mode !== 'duo') return { pic: S.pic, ...boardOut(S.fills, S.strokes) };
+  return { pic: S.pic, mode: 'duo', boards: { [S.mainKey]: boardOut(S.fills, S.strokes), [S.mainKey === 'h' ? 'p' : 'h']: boardOut(S.other.fills, S.other.strokes) } };
+}
+// What goes into your gallery: your own copy (plus your partner's in side-by-side mode).
+function artState() { return { pic: S.pic, ...boardOut(S.fills, S.strokes), mode: S.mode, o: S.mode === 'duo' ? boardOut(S.other.fills, S.other.strokes) : null }; }
+const strokesFrom = (pid, list) => { const m = new Map(); (Array.isArray(list) ? list : []).forEach(x => { const s = validStroke(x, pid); if (s) m.set(s.id, s); }); return m; };
 function applyState(st, full) {
   if (!st) return;
   let later = null;
   if (!S.pic && PIC_IDS.includes(st.pic)) { S.pic = st.pic; full = true; later = S.waiting; S.waiting = []; }
   if (!S.pic) { (S.waiting = S.waiting || []).push(st); return; }
+  if (st.boards && typeof st.boards === 'object') {   // a side-by-side room
+    S.mode = 'duo'; S.mainKey = boardOf(S.role);
+    const mine = st.boards[S.mainKey] || {}, theirs = st.boards[S.mainKey === 'h' ? 'p' : 'h'] || {};
+    S.fills = cleanFills(S.pic, mine.f); S.strokes = strokesFrom(S.pic, mine.s); S.undo = [];
+    S.other = { fills: cleanFills(S.pic, theirs.f), strokes: strokesFrom(S.pic, theirs.s) };
+    renderPage(); autosaveSoon(); return;
+  }
   if (full) { S.fills = {}; S.strokes = new Map(); }
   if (later) later.forEach(w => applyState({ ...w, pic: undefined }, false));
   const fl = cleanFills(S.pic, st.f);
@@ -223,6 +288,11 @@ function onRemote(type, d) {
   if (!d || typeof d !== 'object') return;
   if (type === 'state') return applyState(d, !!d.full);
   if (!S.pic) return;
+  if (S.mode === 'duo') {
+    if (S.role === 'host') d.b = 'p';   // only player 2 can send changes to the host
+    if (d.b !== 'h' && d.b !== 'p') return;
+    if (d.b !== S.mainKey) return applyOther(type, d);
+  }
   if (type === 'paint') {
     const n = PICS[S.pic].regs.length, ids = Array.isArray(d.i) ? d.i : [d.i];
     ids.forEach((v, k) => { const i = +v, c = Array.isArray(d.cs) ? d.cs[k] : d.c; if (Number.isInteger(i) && i >= 0 && i < n && validColor(c)) paintLocal(i, c); });
@@ -232,7 +302,16 @@ function onRemote(type, d) {
   else if (type === 'clear') { S.fills = {}; S.strokes = new Map(); renderPage(); }
   autosaveSoon();
 }
-const send = (type, data) => { if (S.session) try { S.session.send(type, data); } catch (e) { } autosaveSoon(); };
+function applyOther(type, d) {
+  if (type === 'paint') {
+    const n = PICS[S.pic].regs.length, ids = Array.isArray(d.i) ? d.i : [d.i];
+    ids.forEach((v, k) => { const i = +v, c = Array.isArray(d.cs) ? d.cs[k] : d.c; if (Number.isInteger(i) && i >= 0 && i < n && validColor(c)) otherPaint(i, c); });
+  } else if (type === 'stroke') { const s = validStroke(d.s, S.pic); if (s) otherAdd(s); }
+  else if (type === 'unstroke') { (Array.isArray(d.ids) ? d.ids : []).forEach(id => typeof id === 'string' && otherRemove(id)); }
+  else if (type === 'clear') { S.other = { fills: {}, strokes: new Map() }; renderOther(); }
+  autosaveSoon();
+}
+const send = (type, data) => { if (S.session) try { S.session.send(type, S.mode === 'duo' ? { ...data, b: S.mainKey } : data); } catch (e) { } autosaveSoon(); };
 function setColors(ids, cols) {
   ids.forEach((k, n) => paintLocal(k, cols[n])); updateProg();
   for (let s = 0; s < ids.length; s += 250) {
@@ -249,7 +328,7 @@ function autosaveSoon() {
   if (!S.pic || !P.store || !P.store.autosave) return;
   clearTimeout(saveT); $('saved').textContent = 'Saving…';
   saveT = setTimeout(async () => {
-    try { await P.store.autosave({ id: 'auto-' + S.key, key: S.key, auto: true, at: Date.now(), ...exportState() }); $('saved').textContent = 'Autosaved'; }
+    try { await P.store.autosave({ id: 'auto-' + S.key, key: S.key, auto: true, at: Date.now(), ...artState() }); $('saved').textContent = 'Autosaved'; }
     catch (e) { $('saved').textContent = e && e.code === 'too_large' ? 'Too large to autosave' : 'Not saved'; }
   }, 1200);
 }
@@ -356,6 +435,11 @@ inner.addEventListener('click', e => {
   if (!canEdit()) { say('Only the two players can color. You are watching.'); return; }
   fillAt(i, S.color);
 });
+$('oinner').addEventListener('click', e => {
+  const r = e.target.closest('[data-i]'); if (!r || !S.pic || S.tool !== 'eye') return;
+  const c = S.other.fills[+r.dataset.i] || WHITE; if (c === WHITE) { say('That shape is still white.'); return; }
+  S.color = c; $('cust').value = c; S.tool = 'fill'; renderTray(); say('Picked up ' + c + ' from your partner\'s page.');
+});
 page.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); setZoom(S.z * (e.deltaY < 0 ? 1.15 : 1 / 1.15), { x: e.clientX, y: e.clientY }); }, { passive: false });
 
 // ---------- rooms ----------
@@ -366,29 +450,35 @@ async function enter(mode, key, opt = {}) {
   await leave(true);
   S.key = key; S.undo = []; S.role = mode === 'host' ? 'host' : 'player'; S.peers = []; S.joinErr = ''; S.joinNote = '';
   S.pic = mode === 'host' ? opt.pic : null; S.fills = {}; S.strokes = new Map(); S.waiting = [];
-  if (S.seed) { S.fills = { ...S.seed.f }; S.seed.s.forEach(s => S.strokes.set(s.id, { ...s })); S.seed = null; }
+  S.mode = mode === 'host' && opt.mode === 'duo' && P.kind === 'web' ? 'duo' : 'together'; S.mainKey = boardOf(S.role); S.other = { fills: {}, strokes: new Map() };
+  if (S.seed) {
+    S.fills = { ...S.seed.f }; S.seed.s.forEach(s => S.strokes.set(s.id, { ...s }));
+    if (S.mode === 'duo' && S.seed.o) { S.other.fills = { ...S.seed.o.f }; S.seed.o.s.forEach(s => S.other.strokes.set(s.id, { ...s })); }
+    S.seed = null;
+  }
   $('keyChip').textContent = key; $('saved').textContent = ''; show('game');
   renderTray(); renderPage(); renderPlayers(); setZoom(1);
   say(mode === 'host' ? 'Opening your room…' : 'Joining your partner\'s room…');
   const net = P.net;
   if (!net || !net.available) { say('Live play is not available here, so you are coloring on your own. Your work is still saved.'); return; }
   try {
-    const handlers = { message: onRemote, peers: list => { S.peers = list; const me = list.find(p => p.me); if (me) S.role = me.role; renderPlayers(); renderCursors(); }, end: msg => { S.session = null; S.peers = []; renderPlayers(); say(msg); } };
+    const handlers = { message: onRemote, peers: list => { S.peers = list; const me = list.find(p => p.me); if (me) S.role = me.role; followRole(); renderPlayers(); renderCursors(); }, end: msg => { S.session = null; S.peers = []; renderPlayers(); say(msg); } };
     S.session = mode === 'host' ? await net.host(key, { name: myName(), pic: S.pic }, exportState, handlers) : await net.join(key, { name: myName() }, handlers, note => { S.joinNote = note; if (!S.pic) renderPage(); });
     const relayNote = S.session.via === 'relay' ? ' through the relay' : '';
-    say(mode === 'host' ? 'Your room is ready. Copy the key and send it to your partner.' : 'Joined' + relayNote + '. Color together!');
+    const duoNote = S.mode === 'duo' ? ' Side by side: you each color your own copy and see each other\'s live.' : '';
+    say(mode === 'host' ? 'Your room is ready. Copy the key and send it to your partner.' + duoNote : 'Joined' + relayNote + '.' + (duoNote || ' Color together!'));
     renderPlayers();
     if (mode === 'host') autosaveSoon();
   } catch (e) {
     S.session = null;
-    if (e && e.code === 'taken' && mode === 'host' && !opt.resume) { const keep = { f: { ...S.fills }, s: [...S.strokes.values()] }; S.seed = keep; return enter('host', newKey(), opt); }
+    if (e && e.code === 'taken' && mode === 'host' && !opt.resume) { S.seed = { f: { ...S.fills }, s: [...S.strokes.values()], o: { f: { ...S.other.fills }, s: [...S.other.strokes.values()] } }; return enter('host', newKey(), opt); }
     say(e && e.message ? e.message : 'Could not connect. You can keep coloring on your own; your work is saved.');
     if (mode === 'join') { S.pic = null; S.joinErr = e && e.message ? e.message : 'Could not connect.'; renderPage(); }
   }
 }
 async function leave(quiet) {
   clearTimeout(saveT);
-  if (S.pic && P.store && P.store.autosave && S.key) { try { await P.store.autosave({ id: 'auto-' + S.key, key: S.key, auto: true, at: Date.now(), ...exportState() }); } catch (e) { } }
+  if (S.pic && P.store && P.store.autosave && S.key) { try { await P.store.autosave({ id: 'auto-' + S.key, key: S.key, auto: true, at: Date.now(), ...artState() }); } catch (e) { } }
   if (S.session) { try { await S.session.leave(); } catch (e) { } }
   S.session = null; S.peers = []; drawing = null;
   if (!quiet) { S.pic = null; show('lobby'); }
@@ -420,13 +510,13 @@ $('un').onclick = () => {
 };
 $('sv').onclick = async () => {
   if (!S.pic) return; $('sv').disabled = true;
-  try { await P.store.save({ id: 'art-' + Date.now(), key: S.key, auto: false, at: Date.now(), ...exportState() }); say('Saved a copy to your gallery. Find it on the start screen.'); }
+  try { await P.store.save({ id: 'art-' + Date.now(), key: S.key, auto: false, at: Date.now(), ...artState() }); say('Saved a copy to your gallery. Find it on the start screen.'); }
   catch (e) { say(e && e.code === 'too_large' ? 'This piece is too large for the gallery. Use "Save file" instead.' : (e && e.message) || 'Could not save right now. Please try again.'); }
   $('sv').disabled = false;
 };
 $('dl').onclick = () => { if (S.pic) exportPng(S.pic, S.fills, [...S.strokes.values()]); };
 $('fj').onclick = () => { if (S.pic) exportJson(S.pic, S.fills, [...S.strokes.values()]); };
-$('clr').onclick = () => { if (!canEdit()) return; ask('Wipe every color and stroke off this page for both players?', 'Clear it', () => { S.fills = {}; S.strokes = new Map(); S.undo = []; renderPage(); send('clear', { n: PICS[S.pic].regs.length }); }); };
+$('clr').onclick = () => { if (!canEdit()) return; ask(S.mode === 'duo' ? 'Wipe every color and stroke off your copy of this page?' : 'Wipe every color and stroke off this page for both players?', 'Clear it', () => { S.fills = {}; S.strokes = new Map(); S.undo = []; renderPage(); send('clear', { n: PICS[S.pic].regs.length }); }); };
 $('zi').onclick = () => setZoom(S.z * 1.5); $('zo').onclick = () => setZoom(S.z / 1.5); $('zf').onclick = () => setZoom(1);
 $('yes').onclick = () => { $('confirm').hidden = true; const fn = askYes; askYes = null; if (fn) fn(); };
 $('no').onclick = () => { $('confirm').hidden = true; askYes = null; };
@@ -434,7 +524,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') $('confirm').hidden = true;
   if (!$('game').hidden && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); $('un').click(); }
 });
-window.addEventListener('pagehide', () => { if (S.pic && P.store && P.store.autosave) P.store.autosave({ id: 'auto-' + S.key, key: S.key, auto: true, at: Date.now(), ...exportState() }).catch(() => { }); });
+window.addEventListener('pagehide', () => { if (S.pic && P.store && P.store.autosave) P.store.autosave({ id: 'auto-' + S.key, key: S.key, auto: true, at: Date.now(), ...artState() }).catch(() => { }); });
 
 // ---------- start ----------
 CT.platform.ready.then(p => {

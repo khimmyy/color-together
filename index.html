@@ -7,7 +7,7 @@
 <meta name="description" content="A two-player adult coloring book. Pick an illustrated scene or an intricate pattern, share a private key, and color it together live with fill, pen, brush, marker and pencil.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=2">
+<link rel="stylesheet" href="css/style.css?v=3">
 </head>
 <body>
 <div class="wrap">
@@ -40,7 +40,11 @@
   <h2 class="top">Choose the page you'll color together</h2>
   <p class="note">Your partner will see this page when they join with your key.</p>
   <div class="cards" id="tpls"></div>
-  <div class="choosebar"><span id="chosen" class="note">No page chosen yet.</span><div class="row"><button type="button" id="back">Back</button><button class="main" type="button" id="mk" disabled>Create key for this page</button></div></div>
+  <div class="choosebar">
+    <div class="modes" id="modes" role="group" aria-label="How you'll color">
+      <button type="button" data-mode="together" aria-pressed="true"><b>Together</b><small>One shared page you both color</small></button>
+      <button type="button" data-mode="duo" aria-pressed="false"><b>Side by side</b><small>Each colors your own copy and watches the other's live</small></button>
+    </div><span id="chosen" class="note">No page chosen yet.</span><div class="row"><button type="button" id="back">Back</button><button class="main" type="button" id="mk" disabled>Create key for this page</button></div></div>
 </section>
 
 <section id="game" hidden>
@@ -51,7 +55,10 @@
   <p class="tname" id="tname"></p>
   <div class="studio">
     <div>
-      <div class="page" id="page"><div class="inner" id="inner"></div></div>
+      <div class="boards" id="boards">
+        <div class="board"><div class="blabel" id="mlabel" hidden></div><div class="page" id="page"><div class="inner" id="inner"></div></div></div>
+        <div class="board" id="oboard" hidden><div class="blabel" id="olabel"></div><div class="page opage" id="opage"><div class="inner" id="oinner"></div></div></div>
+      </div>
       <div class="status"><span id="msg">Pick a tool and a color. Zoom in for the fine details.</span><span class="saved" id="saved"></span><div class="prog" title="How much of this page is filled"><b id="pb"></b></div></div>
     </div>
     <aside class="tray">
@@ -94,10 +101,10 @@
      MQTT.js is the fallback relay, through free public MQTT brokers. -->
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
-<script src="js/pages.js?v=2"></script>
-<script src="js/scenes.js?v=2"></script>
-<script src="js/ink.js?v=2"></script>
-<script src="js/platform-web.js?v=2"></script>
-<script src="js/app.js?v=2"></script>
+<script src="js/pages.js?v=3"></script>
+<script src="js/scenes.js?v=3"></script>
+<script src="js/ink.js?v=3"></script>
+<script src="js/platform-web.js?v=3"></script>
+<script src="js/app.js?v=3"></script>
 </body>
 </html>

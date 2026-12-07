@@ -1,6 +1,6 @@
 # Color Together
 
-A two-player adult coloring book that runs in the browser. The host picks one of 21 pages and gets a private room key; their partner joins with the key and both color the same page live.
+A two-player adult coloring book that runs in the browser. The host picks one of 21 pages and gets a private room key; their partner joins with the key and both color the same page live, or each colors their own copy side by side while watching the other.
 
 Made for tablets and stylus: Apple Pencil and other pens draw with pressure, while your finger moves and zooms the page.
 
@@ -21,7 +21,10 @@ Made for tablets and stylus: Apple Pencil and other pens draw with pressure, whi
   - **Stay inside lines**: strokes are clipped to the shape you start in.
 - **60 shades**, a custom color picker and recently used colors.
 - **Zoom** up to 800% with the buttons, a two-finger pinch or Ctrl + scroll wheel. **Undo** with the button or Ctrl+Z.
-- **Two-player live play** with a shareable key. You see each other's colors, strokes and cursors. A third person who joins can watch.
+- **Two-player live play** with a shareable key, in two modes the host picks with the page:
+  - **Together**: both color the same page. You see each other's colors, strokes and cursors.
+  - **Side by side**: each player colors their own copy of the page, and the partner's copy updates live next to yours. Clear only wipes your own copy. The gallery keeps both copies.
+  - A third person who joins can watch.
 - **Saving**
   - Rooms autosave to your gallery in the browser.
   - **Save to gallery** keeps a copy.
@@ -63,6 +66,7 @@ The empty `.nojekyll` file tells GitHub Pages to serve the files as they are.
 - The host's browser listens two ways: it registers the room key with the PeerJS broker for a direct WebRTC link, and it subscribes to a relay topic on free public MQTT brokers (EMQX, HiveMQ and Mosquitto test brokers).
 - The partner's browser tries the direct link first. Devices on different networks (for example one on mobile data) often can't link directly, so after a few seconds it switches to the relay, which works on any network.
 - The host keeps the master copy of the page. It sends the full page to anyone who joins, then relays every fill and stroke between players.
+- In side-by-side mode the host keeps both copies and tags each fill and stroke with the copy it belongs to. Side by side is offered on the web version only.
 - The first person to join can color. Anyone after that can watch.
 - If the host closes the page, the room ends. Both players keep their copy in their own gallery, and the host can reopen it from there with the same key.
 - The key is how you find each other. Anyone who has the key can join while the room is open. Relay messages go through public brokers, so don't put anything private in your artwork's live session.
