@@ -86,7 +86,11 @@ function butterfly() {
   const r = rng(5), R = [BG];
   [[0, 150, 24], [150, 280, 36], [280, 430, 48]].forEach(([a, b, n], ri) => { for (let i = 0; i < n; i++) { const a1 = i * TAU / n; R.push({ d: sector(a, b, a1, a1 + TAU / n), g: 's' + ri }); } });
   [[395, 215, 168, 118, -.35, 62], [372, 410, 112, 92, .5, 40]].forEach(([cx, cy, rx, ry, rot, n], wi) => {
-    const bound = ellipse(cx, cy, rx, ry, rot), sites = []; let guard = 0;
+    // Keep each wing right of the body, and split fore and hind wings along one seam,
+    // so no wing overlaps another.
+    let bound = clip(ellipse(cx, cy, rx, ry, rot, 72), -1, 0, -320);
+    bound = wi === 0 ? clip(bound, -23, 195, 52031) : clip(bound, 23, -195, -52031);
+    const sites = []; let guard = 0;
     while (sites.length < n && guard++ < 5000) {
       const x = cx + (r() * 2 - 1) * rx, y = cy + (r() * 2 - 1) * ry, dx = x - cx, dy = y - cy;
       const u = dx * Math.cos(-rot) - dy * Math.sin(-rot), v = dx * Math.sin(-rot) + dy * Math.cos(-rot);
@@ -243,7 +247,7 @@ const PICS = {
     ['band', 158, 182, 48, 0], ['dots', 170, 48, 5, .5], ['petals', 95, 165, 16, .5, 1.2, 1], ['petals', 90, 158, 16, 0, 1, 2], ['band', 74, 94, 32, 0], ['petals', 38, 82, 12, 0, 1, 1], ['band', 24, 40, 12, .5], ['circle', 24], ['circle', 10]]) },
   sun: { name: 'Sunburst mandala', make: () => mandala([['circle', 295], ['spikes', 200, 292, 36, 0, 1], ['spikes', 190, 252, 36, .5, 1], ['band', 176, 200, 36, 0], ['dots', 188, 36, 5, .5],
     ['petals', 112, 180, 18, 0, 1.1, 2], ['spikes', 100, 150, 18, .5, 1], ['band', 86, 106, 36, 0], ['band', 66, 86, 18, .5], ['petals', 30, 70, 9, 0, 1, 1], ['circle', 30], ['band', 14, 30, 9, 0], ['circle', 14]]) },
-  snow: { name: 'Snow crystal', make: () => mandala([['kites', 120, 294, 8, 0, .55, 2], ['kites', 110, 244, 8, .5, .7, 1], ['kites', 200, 270, 16, .25, .35, 0], ['band', 100, 126, 32, 0], ['dots', 150, 16, 7, .25],
+  snow: { name: 'Snow crystal', make: () => mandala([['kites', 120, 294, 8, 0, .55, 2], ['kites', 110, 244, 8, .5, .7, 1], ['kites', 252, 294, 8, .5, .42, 0], ['band', 100, 126, 32, 0], ['dots', 150, 16, 7, .5],
     ['petals', 50, 102, 16, 0, 1, 1], ['band', 35, 50, 16, .5], ['circle', 35], ['spikes', 12, 35, 8, 0, 1], ['circle', 12]]) },
   rose: { name: 'Rose window', make: () => mandala([['circle', 296], ['band', 262, 296, 32, 0], ['dots', 279, 32, 9, .5], ['band', 232, 262, 48, 0], ['dots', 202, 16, 28, 0], ['dots', 202, 16, 16, 0], ['dots', 202, 16, 6, 0],
     ['band', 150, 172, 32, .5], ['spikes', 92, 150, 16, 0, 1], ['petals', 92, 148, 16, .5, .8, 1], ['band', 62, 92, 16, 0], ['band', 42, 62, 8, .5], ['circle', 42], ['dots', 27, 8, 8, 0], ['circle', 12]]) },

@@ -119,15 +119,21 @@ function renderPage() {
   $('tname').textContent = PICS[S.pic].name + ' · ' + PICS[S.pic].regs.length + ' shapes';
   $('inner').innerHTML = pageSvg(S.pic, S.fills, [...S.strokes.values()], 'live', 'm') + '<div id="curs"></div>';
   $('ink').querySelectorAll('path').forEach((el, i) => { el.dataset.s = [...S.strokes.keys()][i]; });
-  updateProg(); renderCursors();
+  updateProg(); renderCursors(); fitLines();
 }
+// Keep the hidden-line mask about as thin as the drawn lines (1.1 screen px) at any zoom.
+function fitLines() {
+  const g = document.getElementById('moccg'), svg = svgEl(), w = svg && svg.getBoundingClientRect().width;
+  if (g && w) g.setAttribute('stroke-width', (1.7 * 600 / w).toFixed(3));
+}
+window.addEventListener('resize', () => fitLines());
 function paintLocal(i, c) { S.fills[i] = c; const el = $('inner').querySelector(`[data-i="${i}"]`); if (el) el.setAttribute('fill', c); }
 function ensureClip(r) { if (r >= 0 && !document.getElementById('m' + r)) $('mdefs').insertAdjacentHTML('beforeend', clipSvg(S.pic, r, 'm')); }
 function drawStrokeEl(s, el) {
   if (!$('ink')) return null;
   ensureClip(s.r);
   el = el || document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  const a = strokeAttrs(s, 'm'); for (const k of ['opacity', 'style', 'filter', 'clip-path']) el.removeAttribute(k);
+  const a = strokeAttrs(s, 'm'); for (const k of ['opacity', 'style', 'filter', 'mask']) el.removeAttribute(k);
   for (const k in a) el.setAttribute(k, a[k]);
   if (s.id) el.dataset.s = s.id;
   if (!el.parentNode) $('ink').appendChild(el);
@@ -160,6 +166,7 @@ function setZoom(z, anchor) {
   const cx = page.scrollLeft + ax, cy = page.scrollTop + ay;
   S.z = Math.max(1, Math.min(8, z)); inner.style.setProperty('--z', S.z); $('zl').textContent = Math.round(S.z * 100) + '%';
   const k = inner.offsetWidth / old; page.scrollLeft = cx * k - ax; page.scrollTop = cy * k - ay;
+  fitLines();
 }
 
 // ---------- players ----------

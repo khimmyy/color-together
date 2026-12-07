@@ -36,13 +36,39 @@ function strokeAttrs(s, clipPrefix) {
   if (T.op < 1) a.opacity = T.op;
   if (T.mul) a.style = 'mix-blend-mode:multiply';
   if (T.grain) a.filter = 'url(#ctgrain)';
-  if (s.r >= 0 && clipPrefix) a['clip-path'] = `url(#${clipPrefix}${s.r})`;
+  if (s.r >= 0 && clipPrefix) a.mask = `url(#${clipPrefix}${s.r})`;
   return a;
 }
 const attrStr = a => Object.entries(a).map(([k, v]) => `${k}="${v}"`).join(' ');
 const strokeSvg = (s, clipPrefix) => `<path ${attrStr(strokeAttrs(s, clipPrefix))}/>`;
 const regShape = r => r.c ? `<circle cx="${f(r.c[0])}" cy="${f(r.c[1])}" r="${f(r.c[2])}"` : `<path fill-rule="evenodd" d="${r.d}"`;
-const clipSvg = (pid, r, prefix) => `<clipPath id="${prefix}${r}">${regShape(PICS[pid].regs[r])}/></clipPath>`;
+// Shapes are stacked in order, so a later shape can cover part of an earlier one.
+// Bounding boxes (measured once per page) tell which later shapes may cover a shape.
+function boxes(pid) {
+  const pic = PICS[pid];
+  if (pic.bb) return pic.bb;
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('style', 'position:absolute;left:-9999px;top:0;width:600px;height:600px;visibility:hidden');
+  svg.innerHTML = pic.regs.map(r => regShape(r) + '/>').join('');
+  document.body.appendChild(svg);
+  pic.bb = [...svg.children].map(el => { const b = el.getBBox(); return [b.x, b.y, b.x + b.width, b.y + b.height]; });
+  svg.remove();
+  return pic.bb;
+}
+const coverers = (pid, r) => {
+  const bb = boxes(pid), a = bb[r], out = [];
+  for (let j = r + 1; j < bb.length; j++) { const b = bb[j]; if (b[0] < a[2] && b[2] > a[0] && b[1] < a[3] && b[3] > a[1]) out.push(j); }
+  return out;
+};
+// "Stay inside lines": the visible part of shape r, i.e. the shape minus everything stacked on it.
+const MBOX = 'maskUnits="userSpaceOnUse" x="-50" y="-50" width="700" height="700"';
+const clipSvg = (pid, r, prefix) => {
+  const regs = PICS[pid].regs;
+  return `<mask id="${prefix}${r}" ${MBOX}><g fill="#fff">${regShape(regs[r])}/></g><g fill="#000">${coverers(pid, r).map(j => regShape(regs[j]) + '/>').join('')}</g></mask>`;
+};
+// Outlines: only the edges you can see. Each shape blacks out the lines under it,
+// then whitens its own edge, so hidden parts of covered shapes don't show through.
+const occlusionSvg = (pid, prefix, w) => `<mask id="${prefix}occ" ${MBOX}><g id="${prefix}occg" fill="#000" stroke="#fff" stroke-width="${w}" stroke-linejoin="round">${PICS[pid].regs.map(r => regShape(r) + '/>').join('')}</g></mask>`;
 
 function validStroke(s, pid) {
   if (!s || typeof s !== 'object' || !TOOLS[s.t] || !validColor(s.c)) return null;
@@ -64,13 +90,13 @@ const cleanFills = (pid, src) => {
 function pageSvg(pid, fills, strokes, mode, prefix) {
   const pic = PICS[pid], line = 'stroke="#1c2230" stroke-width="1.1" stroke-linejoin="round"';
   const used = [...new Set((strokes || []).filter(s => s.r >= 0).map(s => s.r))];
-  const defs = used.map(r => clipSvg(pid, r, prefix)).join('') + GRAIN;
+  const defs = used.map(r => clipSvg(pid, r, prefix)).join('') + GRAIN + (mode === 'thumb' ? '' : occlusionSvg(pid, prefix, 1.8));
   const ink = (strokes || []).map(s => strokeSvg(s, prefix)).join('');
   const regs = pic.regs.map((r, i) => `${regShape(r)} ${mode === 'live' ? `class="r" data-i="${i}"` : mode === 'thumb' ? line : ''} fill="${(fills && fills[i]) || WHITE}"/>`).join('');
   const deco = pic.deco.map(d => `<path d="${d}" ${mode === 'live' ? 'class="ln"' : 'fill="none" ' + line.replace('1.1', '1.6')}/>`).join('');
   const lines = mode === 'thumb' ? '' : pic.regs.map(r => `${regShape(r)} ${mode === 'live' ? 'class="ln"' : 'fill="none" ' + line}/>`).join('');
   const size = mode === 'file' ? ' xmlns="http://www.w3.org/2000/svg" width="2000" height="2000"' : '';
-  return `<svg viewBox="0 0 600 600"${size} role="img" aria-label="${pic.name}"><defs${mode === 'live' ? ' id="mdefs"' : ''}>${defs}</defs>${mode === 'file' ? '<rect width="600" height="600" fill="#fff"/>' : ''}<g>${regs}</g><g${mode === 'live' ? ' id="ink"' : ''}>${ink}</g><g pointer-events="none">${lines}${deco}</g></svg>`;
+  return `<svg viewBox="0 0 600 600"${size} role="img" aria-label="${pic.name}"><defs${mode === 'live' ? ' id="mdefs"' : ''}>${defs}</defs>${mode === 'file' ? '<rect width="600" height="600" fill="#fff"/>' : ''}<g>${regs}</g><g${mode === 'live' ? ' id="ink"' : ''}>${ink}</g><g pointer-events="none"><g mask="url(#${prefix}occ)">${lines}</g>${deco}</g></svg>`;
 }
 function hitStroke(s, x, y, rad) {
   if (!s.bb) { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i < s.p.length; i += 3) { a = Math.min(a, s.p[i]); b = Math.min(b, s.p[i + 1]); c = Math.max(c, s.p[i]); d = Math.max(d, s.p[i + 1]); } s.bb = [a, b, c, d]; }
