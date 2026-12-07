@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Color Together</title>
+<meta name="description" content="A two-player adult coloring book. Pick an intricate page, share a private key, and color it together live with fill, pen, brush, marker and pencil.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="wrap">
+<h1>Color Together</h1>
+
+<section id="lobby">
+  <div class="lobby">
+    <div class="form">
+      <p class="lead">An adult coloring book for two. The host picks a page and gets a private key; their partner joins with it and you color the same page live, with fill, pen, brush, marker and pencil.</p>
+      <div><label for="nm">Your name</label><input id="nm" maxlength="20" placeholder="e.g. Kim" autocomplete="nickname"></div>
+      <div><button class="main" id="host" type="button">Host a room: choose a page</button></div>
+      <div class="or">or join your partner</div>
+      <div><label for="kin">Partner's key</label>
+        <div class="row"><input id="kin" maxlength="40" placeholder="e.g. quiet-heron-427" autocapitalize="off" spellcheck="false"><button id="jn" type="button">Join</button></div>
+        <p class="err" id="lerr"></p>
+        <p class="note" id="last" hidden></p>
+        <p class="note" id="liveNote"></p>
+      </div>
+    </div>
+    <div class="art" id="lobbyArt" aria-hidden="true"></div>
+  </div>
+  <div class="sect">
+    <div class="sect-head"><h2>Your saved artwork</h2><label class="filebtn">Open a saved file<input type="file" id="imp" accept=".json,application/json"></label></div>
+    <p class="note" id="galNote">Loading your gallery…</p>
+    <div class="cards" id="gallery"></div>
+  </div>
+</section>
+
+<section id="choose" hidden>
+  <h2 class="top">Choose the page you'll color together</h2>
+  <p class="note">Your partner will see this page when they join with your key.</p>
+  <div class="cards" id="tpls"></div>
+  <div class="choosebar"><span id="chosen" class="note">No page chosen yet.</span><div class="row"><button type="button" id="back">Back</button><button class="main" type="button" id="mk" disabled>Create key for this page</button></div></div>
+</section>
+
+<section id="game" hidden>
+  <div class="bar">
+    <div class="key">Key <span class="chip" id="keyChip"></span><button id="cp" type="button">Copy key</button><button id="lv" type="button">Leave</button></div>
+    <div class="players" id="players"></div>
+  </div>
+  <p class="tname" id="tname"></p>
+  <div class="studio">
+    <div>
+      <div class="page" id="page"><div class="inner" id="inner"></div></div>
+      <div class="status"><span id="msg">Pick a tool and a color. Zoom in for the fine details.</span><span class="saved" id="saved"></span><div class="prog" title="How much of this page is filled"><b id="pb"></b></div></div>
+    </div>
+    <aside class="tray">
+      <div><h3>Tool</h3>
+        <div class="toolset">
+          <button type="button" data-tool="fill">Fill</button>
+          <button type="button" data-tool="pen">Pen</button>
+          <button type="button" data-tool="brush">Brush</button>
+          <button type="button" data-tool="marker">Marker</button>
+          <button type="button" data-tool="pencil">Pencil</button>
+          <button type="button" data-tool="eraser">Eraser</button>
+          <button type="button" data-tool="eye">Eyedropper</button>
+        </div>
+      </div>
+      <div class="size" id="sizeRow"><label for="size">Size <span id="szv">3</span></label><input type="range" id="size" min="1" max="12" step="1" value="3"></div>
+      <div class="toggles">
+        <button type="button" id="sym" aria-pressed="false" title="One tap fills every matching shape in the pattern">Symmetry fill</button>
+        <button type="button" id="inside" aria-pressed="true" title="Strokes stay inside the shape you start in">Stay inside lines</button>
+        <button type="button" id="finger" aria-pressed="true" title="Turn off to draw only with a stylus; your finger then moves the page">Draw with finger</button>
+      </div>
+      <div class="now"><b id="nowSw"></b><div><label for="cust">Custom color</label><input type="color" id="cust" value="#d7263d"></div></div>
+      <div><h3>Recently used</h3><div class="recent" id="recent"></div></div>
+      <div><h3>Colors</h3><div class="sw" id="sw"></div></div>
+      <div class="zoom"><button type="button" id="zo" aria-label="Zoom out">−</button><span id="zl">100%</span><button type="button" id="zi" aria-label="Zoom in">+</button><button type="button" id="zf">Fit</button></div>
+      <div class="tools">
+        <button type="button" id="un">Undo</button>
+        <button type="button" id="sv" class="main">Save to gallery</button>
+        <button type="button" id="dl">Download PNG</button>
+        <button type="button" id="fj">Save file</button>
+        <button type="button" id="clr" class="wide">Clear this page</button>
+      </div>
+    </aside>
+  </div>
+</section>
+</div>
+
+<div class="modal" id="confirm" hidden><div><p id="cfText"></p><div class="row"><button class="main" id="yes" type="button">Yes</button><button id="no" type="button">Cancel</button></div></div></div>
+
+<!-- PeerJS connects the two players directly (free public broker at 0.peerjs.com). -->
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="js/pages.js"></script>
+<script src="js/ink.js"></script>
+<script src="js/platform-web.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
